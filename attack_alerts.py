@@ -66,7 +66,10 @@ def _parse_page(text):
     p=_PageParser(); p.feed(text); return p
 
 def _plain(text):
-    return re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+    # Ignore scripts/styles: WEKINGS places a large dataLayer before page content.
+    text = re.sub(r"(?is)<(script|style|noscript)\\b[^>]*>.*?</\\1\\s*>", " ", text)
+    return re.sub(r"\\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+
 
 def _load_json(path, default):
     try: return json.loads(path.read_text(encoding="utf-8"))
@@ -147,8 +150,8 @@ async def _fetch_from_monk():
         # Диагностика ответа Монаха: сохраняем небольшой фрагмент страницы в лог,
         # чтобы увидеть фактический формат расписания и не гадать по старому шаблону.
         logger.error(
-            "MONK PARSE DEBUG dragon_found=%s serpent_found=%s text=%r",
-            bool(dragon), bool(serpent), text[:2500],
+            "MONK PARSE DEBUG dragon_found=%s serpent_found=%s visible_text=%r",
+            bool(dragon), bool(serpent), text[:6000],
         )
         raise RuntimeError("Монах не показал будущее время Дракона и Морского Змея")
     return {"date":now.date().isoformat(), "fetched_at":now.isoformat(), "dragon_at":dragon.isoformat(), "serpent_at":serpent.isoformat()}
