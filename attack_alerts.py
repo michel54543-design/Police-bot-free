@@ -67,8 +67,8 @@ def _parse_page(text):
 
 def _plain(text):
     # Ignore scripts/styles: WEKINGS places a large dataLayer before page content.
-    text = re.sub(r"(?is)<(script|style|noscript)\\b[^>]*>.*?</\\1\\s*>", " ", text)
-    return re.sub(r"\\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+    text = re.sub(r"(?is)<(script|style|noscript)\b[^>]*>.*?</\1\s*>", " ", text)
+    return re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
 
 
 def _load_json(path, default):
