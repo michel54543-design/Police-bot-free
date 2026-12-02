@@ -144,6 +144,12 @@ async def _fetch_from_monk():
     dragon=_event_from_text(text, r"Дракон", now)
     serpent=_event_from_text(text, r"Морск(?:ой|ого)\s+Зме[йя]", now)
     if not dragon or not serpent:
+        # Диагностика ответа Монаха: сохраняем небольшой фрагмент страницы в лог,
+        # чтобы увидеть фактический формат расписания и не гадать по старому шаблону.
+        logger.error(
+            "MONK PARSE DEBUG dragon_found=%s serpent_found=%s text=%r",
+            bool(dragon), bool(serpent), text[:2500],
+        )
         raise RuntimeError("Монах не показал будущее время Дракона и Морского Змея")
     return {"date":now.date().isoformat(), "fetched_at":now.isoformat(), "dragon_at":dragon.isoformat(), "serpent_at":serpent.isoformat()}
 
