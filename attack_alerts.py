@@ -170,24 +170,25 @@ async def schedule_status_text():
     return "\n".join(lines)
 
 async def attack_alert_worker(bot: Bot):
-    sent=_load_sent(); attempted=set()
+    sent=_load_sent()
+    last_fetch_attempt: datetime | None = None
     while True:
         try:
             local_now=datetime.now(LOCAL_TZ); today=local_now.date().isoformat(); data=_today_schedule()
-            # Ровно одна успешная загрузка в день. Если не получилось — страховочные попытки.
-            if not data:
-                for h,m in FETCH_TIMES:
-                    key=f"{today}|{h:02d}:{m:02d}"
-                    target=local_now.replace(hour=h, minute=m, second=0, microsecond=0)
-                    if local_now >= target and key not in attempted:
-                        attempted.add(key)
-                        try:
-                            data=await _refresh_schedule()
-                        except Exception:
-                            logger.exception("MONK FETCH FAILED attempt=%s", key)
-                        break
-            # Чистим отметки попыток прошлых дней.
-            attempted={x for x in attempted if x.startswith(today+"|")}
+            # Первая попытка — не раньше 00:02 по Кишинёву. При ошибке повторяем
+            # каждые 5 минут, пока Монах не вернёт корректное расписание.
+            if last_fetch_attempt is not None and last_fetch_attempt.date() != local_now.date():
+                last_fetch_attempt = None
+            first_fetch_time=local_now.replace(hour=0, minute=2, second=0, microsecond=0)
+            retry_due=(last_fetch_attempt is None or
+                       local_now - last_fetch_attempt >= timedelta(minutes=5))
+            if not data and local_now >= first_fetch_time and retry_due:
+                last_fetch_attempt=local_now
+                try:
+                    data=await _refresh_schedule()
+                    last_fetch_attempt=None
+                except Exception:
+                    logger.exception("MONK FETCH FAILED; повторная попытка через 5 минут")
             if data:
                 now=datetime.now(timezone.utc); changed=False; chat_ids=stats.chat_ids()
                 for event, value in (("Дракона", data.get("dragon_at")), ("Морского Змея", data.get("serpent_at"))):
