@@ -119,7 +119,7 @@ async def _open_guest_monk(session):
         html, url = await _follow_named_link(session, html, url, ("Начать игру",))
     html, url = await _follow_named_link(session, html, url, ("Город",))
     html, url = await _follow_named_link(session, html, url, ("Монах",))
-    return html
+    return html, url
 
 def _event_from_text(text, label, now_local):
     # Монах может показать либо обратный отсчёт «через H:MM[:SS]», либо время «в HH:MM».
@@ -142,7 +142,10 @@ async def _fetch_from_monk():
     headers={"User-Agent":"Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36", "Accept-Language":"ru-RU,ru;q=0.9"}
     jar=aiohttp.CookieJar(unsafe=True)
     async with aiohttp.ClientSession(headers=headers, cookie_jar=jar) as session:
-        html=await _open_guest_monk(session)
+        html, monk_url=await _open_guest_monk(session)
+    page=_parse_page(html)
+    visible_links=[{"text":_plain(x["text"]), "href":x["href"]} for x in page.links if _plain(x["text"]) or x["href"]]
+    logger.info("MONK NAV DEBUG final_url=%s links=%r", monk_url, visible_links[:80])
     text=_plain(html); now=datetime.now(LOCAL_TZ)
     dragon=_event_from_text(text, r"Дракон", now)
     serpent=_event_from_text(text, r"Морск(?:ой|ого)\s+Зме[йя]", now)
